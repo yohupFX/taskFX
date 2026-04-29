@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TaskFX</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0d11;
+    --surface: #16161e;
+    --surface2: #1e1e2a;
+    --border: #2a2a3a;
+    --accent: #7c6af7;
+    --accent2: #f76aad;
+    --text: #e8e8f0;
+    --muted: #5a5a7a;
+    --done: #3ddc84;
+    --flash: #ffffff;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'SF Pro Display', 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 48px 16px 80px;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 640px;
+  }
+
+  header {
+    margin-bottom: 40px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
+  /* Add task bar */
+  .add-bar {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 28px;
+  }
+
+  .add-bar input {
+    flex: 1;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .add-bar input:focus { border-color: var(--accent); }
+  .add-bar input::placeholder { color: var(--muted); }
+
+  .btn-add {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    border-radius: 12px;
+    padding: 12px 20px;
+    color: #fff;
+    font-size: 1.2rem;
+    font-weight: 700;
+    cursor: pointer;
+    transform-origin: center;
+    will-change: transform;
+    line-height: 1;
+  }
+
+  /* Task list */
+  #task-list { display: flex; flex-direction: column; gap: 10px; }
+
+  /* Task card */
+  .task-card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    will-change: transform;
+    transform-origin: center;
+  }
+
+  .task-card.done-card {
+    border-color: var(--done);
+    opacity: 0.55;
+  }
+
+  .task-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  /* Checkbox */
+  .check {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: border-color 0.2s;
+    background: transparent;
+    will-change: transform;
+    transform-origin: center;
+  }
+
+  .check:hover { border-color: var(--accent); }
+
+  .check.checked {
+    background: var(--done);
+    border-color: var(--done);
+  }
+
+  .check-icon {
+    width: 10px;
+    height: 10px;
+    opacity: 0;
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transform: scale(0);
+  }
+
+  .check.checked .check-icon {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  /* Task label */
+  .task-label {
+    flex: 1;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: text;
+    outline: none;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 2px 4px;
+    border-radius: 6px;
+    transition: background 0.2s;
+  }
+
+  .task-label:focus {
+    background: var(--surface2);
+  }
+
+  .task-label.done-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  /* Action buttons */
+  .task-actions {
+    display: flex;
+    gap: 6px;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .task-row:hover .task-actions { opacity: 1; }
+
+  .btn-icon {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 5px 8px;
+    color: var(--muted);
+    font-size: 0.75rem;
+    cursor: pointer;
+    will-change: transform;
+    transform-origin: center;
+  }
+
+  .btn-icon:hover { color: var(--text); }
+
+  .btn-expand {
+    font-size: 0.7rem;
+    transition: transform 0.3s;
+  }
+
+  .btn-expand.open { transform: rotate(90deg); }
+
+  /* Subtask container */
+  .subtask-container {
+    overflow: hidden;
+    height: 0;
+  }
+
+  .subtask-inner {
+    padding: 0 16px 12px 50px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Subtask row */
+  .subtask-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--surface2);
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    will-change: transform;
+    transform-origin: center;
+  }
+
+  .subtask-row .check {
+    width: 18px;
+    height: 18px;
+  }
+
+  .subtask-label {
+    flex: 1;
+    font-size: 0.875rem;
+    font-weight: 400;
+    cursor: text;
+    outline: none;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    padding: 1px 3px;
+    border-radius: 4px;
+  }
+
+  .subtask-label.done-text {
+    text-decoration: line-through;
+    color: var(--muted);
+  }
+
+  .subtask-actions { opacity: 0; transition: opacity 0.15s; }
+  .subtask-row:hover .subtask-actions { opacity: 1; }
+
+  /* Add subtask */
+  .add-subtask-row {
+    display: flex;
+    gap: 8px;
+    padding: 4px 0 2px;
+  }
+
+  .add-subtask-input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+    color: var(--text);
+    font-size: 0.85rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .add-subtask-input:focus { border-color: var(--accent); border-style: solid; }
+  .add-subtask-input::placeholder { color: var(--muted); }
+
+  .btn-add-sub {
+    background: var(--accent);
+    border: none;
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    will-change: transform;
+    transform-origin: center;
+  }
+
+  /* Flash overlay */
+  .flash-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--flash);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  /* Drag handle */
+  .drag-handle {
+    color: var(--muted);
+    font-size: 0.75rem;
+    cursor: grab;
+    padding: 0 2px;
+    opacity: 0;
+    transition: opacity 0.15s;
+    user-select: none;
+  }
+
+  .task-row:hover .drag-handle { opacity: 1; }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center;
+    color: var(--muted);
+    padding: 60px 0;
+    font-size: 0.95rem;
+  }
+
+  .empty-state .big { font-size: 2.5rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+
+<div class="flash-overlay" id="flash"></div>
+
+<div id="app">
+  <header>
+    <h1>TaskFX</h1>
+    <span class="subtitle">motion-first todo</span>
+  </header>
+
+  <div class="add-bar">
+    <input type="text" id="new-task-input" placeholder="Add a task..." />
+    <button class="btn-add" id="btn-add-task">+</button>
+  </div>
+
+  <div id="task-list"></div>
+</div>
+
+<script>
+// ─── State ───────────────────────────────────────────────────────────────────
+let tasks = [];
+let dragSrc = null;
+
+// ─── API ─────────────────────────────────────────────────────────────────────
+async function loadTasks() {
+  try {
+    const r = await fetch('/tasks');
+    tasks = await r.json();
+  } catch { tasks = []; }
+  renderAll();
+}
+
+async function saveTasks() {
+  try {
+    await fetch('/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(tasks)
+    });
+  } catch {}
+}
+
+// ─── ID ──────────────────────────────────────────────────────────────────────
+function uid() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+// ─── Render ──────────────────────────────────────────────────────────────────
+const list = document.getElementById('task-list');
+
+function renderAll() {
+  list.innerHTML = '';
+  if (tasks.length === 0) {
+    list.innerHTML = '<div class="empty-state"><div class="big">✦</div>Nothing here yet</div>';
+    return;
+  }
+  tasks.forEach((task, i) => {
+    list.appendChild(buildTaskCard(task, i));
+  });
+}
+
+function buildTaskCard(task, idx) {
+  const card = document.createElement('div');
+  card.className = 'task-card' + (task.done ? ' done-card' : '');
+  card.dataset.id = task.id;
+  card.draggable = true;
+
+  const subtasks = task.subtasks || [];
+  const hasOpen = !task.done;
+
+  card.innerHTML = `
+    <div class="task-row">
+      <span class="drag-handle" title="Drag to reorder">⠿</span>
+      <div class="check${task.done ? ' checked' : ''}" data-id="${task.id}">
+        <svg class="check-icon" viewBox="0 0 12 12">
+          <polyline points="2,6 5,9 10,3"/>
+        </svg>
+      </div>
+      <span class="task-label${task.done ? ' done-text' : ''}"
+            contenteditable="true"
+            data-id="${task.id}"
+            spellcheck="false">${escHtml(task.title)}</span>
+      <div class="task-actions">
+        <button class="btn-icon btn-expand" data-id="${task.id}" title="Subtasks">▶</button>
+        <button class="btn-icon btn-delete" data-id="${task.id}" title="Delete">✕</button>
+      </div>
+    </div>
+    <div class="subtask-container" data-id="${task.id}">
+      <div class="subtask-inner">
+        ${subtasks.map(st => buildSubtaskHtml(st, task.id)).join('')}
+        <div class="add-subtask-row">
+          <input class="add-subtask-input" placeholder="Add subtask…" data-parent="${task.id}" />
+          <button class="btn-add-sub" data-parent="${task.id}">+</button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  wireCard(card, task);
+  return card;
+}
+
+function buildSubtaskHtml(st, parentId) {
+  return `
+    <div class="subtask-row" data-stid="${st.id}" data-parent="${parentId}">
+      <div class="check${st.done ? ' checked' : ''}" data-stid="${st.id}" data-parent="${parentId}">
+        <svg class="check-icon" viewBox="0 0 12 12">
+          <polyline points="2,6 5,9 10,3"/>
+        </svg>
+      </div>
+      <span class="subtask-label${st.done ? ' done-text' : ''}"
+            contenteditable="true"
+            data-stid="${st.id}"
+            data-parent="${parentId}"
+            spellcheck="false">${escHtml(st.title)}</span>
+      <div class="subtask-actions">
+        <button class="btn-icon btn-delete-sub" data-stid="${st.id}" data-parent="${parentId}">✕</button>
+      </div>
+    </div>
+  `;
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── Wire card events ─────────────────────────────────────────────────────────
+function wireCard(card, task) {
+  // Check / complete parent
+  const check = card.querySelector(`.check[data-id="${task.id}"]`);
+  check && check.addEventListener('click', () => toggleTask(task.id));
+
+  // Delete task
+  const delBtn = card.querySelector(`.btn-delete[data-id="${task.id}"]`);
+  delBtn && delBtn.addEventListener('click', () => deleteTask(task.id, card));
+
+  // Expand subtasks
+  const expandBtn = card.querySelector(`.btn-expand[data-id="${task.id}"]`);
+  const subContainer = card.querySelector(`.subtask-container[data-id="${task.id}"]`);
+  expandBtn && expandBtn.addEventListener('click', () => toggleSubtasks(task.id, expandBtn, subContainer, task));
+
+  // Inline rename task
+  const label = card.querySelector(`.task-label[data-id="${task.id}"]`);
+  label && label.addEventListener('blur', () => {
+    const t = findTask(task.id);
+    if (t) { t.title = label.textContent.trim() || t.title; saveTasks(); }
+  });
+  label && label.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); label.blur(); } });
+
+  // Add subtask
+  const addSubBtn = card.querySelector(`.btn-add-sub[data-parent="${task.id}"]`);
+  const addSubInput = card.querySelector(`.add-subtask-input[data-parent="${task.id}"]`);
+  addSubBtn && addSubBtn.addEventListener('click', () => addSubtask(task.id, addSubInput, subContainer, task));
+  addSubInput && addSubInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') addSubtask(task.id, addSubInput, subContainer, task);
+  });
+
+  // Check subtasks
+  card.querySelectorAll(`.check[data-stid]`).forEach(el => {
+    el.addEventListener('click', () => toggleSubtask(el.dataset.parent, el.dataset.stid));
+  });
+
+  // Delete subtask
+  card.querySelectorAll('.btn-delete-sub').forEach(el => {
+    el.addEventListener('click', () => deleteSubtask(el.dataset.parent, el.dataset.stid, card));
+  });
+
+  // Inline rename subtask
+  card.querySelectorAll('.subtask-label[data-stid]').forEach(el => {
+    el.addEventListener('blur', () => {
+      const t = findTask(el.dataset.parent);
+      const st = t && t.subtasks && t.subtasks.find(s => s.id === el.dataset.stid);
+      if (st) { st.title = el.textContent.trim() || st.title; saveTasks(); }
+    });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); el.blur(); } });
+  });
+
+  // Button press spring animations
+  card.querySelectorAll('.btn-add-sub, .btn-delete, .btn-delete-sub, .btn-expand, .check').forEach(btn => {
+    btn.addEventListener('mousedown', () => gsap.to(btn, { scale: 0.82, duration: 0.1, ease: 'power2.out' }));
+    btn.addEventListener('mouseup', () => gsap.to(btn, { scale: 1, duration: 0.5, ease: 'elastic.out(1.4, 0.4)' }));
+    btn.addEventListener('mouseleave', () => gsap.to(btn, { scale: 1, duration: 0.3, ease: 'elastic.out(1, 0.5)' }));
+  });
+
+  // Drag
+  card.addEventListener('dragstart', e => {
+    dragSrc = task.id;
+    gsap.to(card, { scale: 1.03, opacity: 0.7, duration: 0.2, ease: 'power2.out' });
+  });
+  card.addEventListener('dragend', () => {
+    dragSrc = null;
+    gsap.to(card, { scale: 1, opacity: 1, duration: 0.4, ease: 'elastic.out(1, 0.5)' });
+  });
+  card.addEventListener('dragover', e => { e.preventDefault(); });
+  card.addEventListener('drop', e => {
+    e.preventDefault();
+    if (dragSrc && dragSrc !== task.id) reorderTask(dragSrc, task.id);
+  });
+}
+
+// ─── Task operations ──────────────────────────────────────────────────────────
+function findTask(id) { return tasks.find(t => t.id === id); }
+
+function toggleTask(id) {
+  const t = findTask(id);
+  if (!t) return;
+  const card = list.querySelector(`.task-card[data-id="${id}"]`);
+  const check = card && card.querySelector(`.check[data-id="${id}"]`);
+
+  if (!t.done) {
+    // Mark complete — animate first
+    animateComplete(card, check, () => {
+      t.done = true;
+      if (t.subtasks) t.subtasks.forEach(s => s.done = true);
+      saveTasks();
+      refreshCard(t);
+    });
+  } else {
+    t.done = false;
+    saveTasks();
+    refreshCard(t);
+  }
+}
+
+function toggleSubtask(parentId, stId) {
+  const t = findTask(parentId);
+  if (!t || !t.subtasks) return;
+  const st = t.subtasks.find(s => s.id === stId);
+  if (!st) return;
+  st.done = !st.done;
+  saveTasks();
+  const row = list.querySelector(`.subtask-row[data-stid="${stId}"]`);
+  if (row) {
+    const check = row.querySelector(`.check[data-stid="${stId}"]`);
+    const label = row.querySelector(`.subtask-label[data-stid="${stId}"]`);
+    if (st.done) {
+      check.classList.add('checked');
+      label.classList.add('done-text');
+      gsap.fromTo(row, { scale: 1 }, {
+        keyframes: [
+          { scale: 1.06, duration: 0.12 },
+          { scale: 0.97, duration: 0.1 },
+          { scale: 1, duration: 0.4, ease: 'elastic.out(1.2, 0.5)' }
+        ]
+      });
+    } else {
+      check.classList.remove('checked');
+      label.classList.remove('done-text');
+    }
+  }
+}
+
+function deleteTask(id, card) {
+  gsap.to(card, {
+    scale: 0.9, opacity: 0, x: 30, duration: 0.35,
+    ease: 'power3.in',
+    onComplete: () => {
+      tasks = tasks.filter(t => t.id !== id);
+      saveTasks();
+      card.remove();
+      if (tasks.length === 0) list.innerHTML = '<div class="empty-state"><div class="big">✦</div>Nothing here yet</div>';
+    }
+  });
+}
+
+function deleteSubtask(parentId, stId, card) {
+  const t = findTask(parentId);
+  if (!t) return;
+  const row = card.querySelector(`.subtask-row[data-stid="${stId}"]`);
+  if (row) {
+    gsap.to(row, { scaleY: 0, opacity: 0, height: 0, marginBottom: 0, duration: 0.25, ease: 'power2.in', onComplete: () => {
+      t.subtasks = (t.subtasks || []).filter(s => s.id !== stId);
+      saveTasks();
+      row.remove();
+    }});
+  }
+}
+
+function addTask(title) {
+  if (!title.trim()) return;
+  const t = { id: uid(), title: title.trim(), done: false, subtasks: [] };
+  tasks.push(t);
+  saveTasks();
+
+  const card = buildTaskCard(t, tasks.length - 1);
+  card.style.opacity = '0';
+  card.style.transform = 'translateY(-20px) scale(0.93)';
+
+  // Remove empty state if present
+  const empty = list.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  list.appendChild(card);
+
+  gsap.to(card, {
+    opacity: 1, y: 0, scale: 1,
+    duration: 0.55, ease: 'elastic.out(1, 0.55)'
+  });
+}
+
+function addSubtask(parentId, input, subContainer, task) {
+  const title = input.value.trim();
+  if (!title) return;
+  const t = findTask(parentId);
+  if (!t) return;
+  if (!t.subtasks) t.subtasks = [];
+  const st = { id: uid(), title, done: false };
+  t.subtasks.push(st);
+  saveTasks();
+  input.value = '';
+
+  // Insert new subtask row before the add-row
+  const addRow = subContainer.querySelector('.add-subtask-row');
+  const rowEl = document.createElement('div');
+  rowEl.className = 'subtask-row';
+  rowEl.dataset.stid = st.id;
+  rowEl.dataset.parent = parentId;
+  rowEl.innerHTML = `
+    <div class="check" data-stid="${st.id}" data-parent="${parentId}">
+      <svg class="check-icon" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg>
+    </div>
+    <span class="subtask-label" contenteditable="true" data-stid="${st.id}" data-parent="${parentId}" spellcheck="false">${escHtml(st.title)}</span>
+    <div class="subtask-actions">
+      <button class="btn-icon btn-delete-sub" data-stid="${st.id}" data-parent="${parentId}">✕</button>
+    </div>
+  `;
+
+  subContainer.querySelector('.subtask-inner').insertBefore(rowEl, addRow);
+
+  // Wire new row
+  rowEl.querySelector('.check').addEventListener('click', () => toggleSubtask(parentId, st.id));
+  rowEl.querySelector('.btn-delete-sub').addEventListener('click', () => deleteSubtask(parentId, st.id, subContainer.closest('.task-card')));
+  rowEl.querySelector('.subtask-label').addEventListener('blur', () => {
+    const updated = findTask(parentId);
+    const s = updated && updated.subtasks && updated.subtasks.find(x => x.id === st.id);
+    if (s) { s.title = rowEl.querySelector('.subtask-label').textContent.trim() || s.title; saveTasks(); }
+  });
+  [rowEl.querySelector('.check'), rowEl.querySelector('.btn-delete-sub')].forEach(btn => {
+    btn.addEventListener('mousedown', () => gsap.to(btn, { scale: 0.82, duration: 0.1 }));
+    btn.addEventListener('mouseup', () => gsap.to(btn, { scale: 1, duration: 0.5, ease: 'elastic.out(1.4, 0.4)' }));
+    btn.addEventListener('mouseleave', () => gsap.to(btn, { scale: 1, duration: 0.3 }));
+  });
+
+  gsap.fromTo(rowEl,
+    { opacity: 0, y: -12, scale: 0.9 },
+    { opacity: 1, y: 0, scale: 1, duration: 0.45, ease: 'elastic.out(1.2, 0.5)' }
+  );
+}
+
+function reorderTask(srcId, targetId) {
+  const si = tasks.findIndex(t => t.id === srcId);
+  const ti = tasks.findIndex(t => t.id === targetId);
+  if (si < 0 || ti < 0) return;
+  const [removed] = tasks.splice(si, 1);
+  tasks.splice(ti, 0, removed);
+  saveTasks();
+  renderAll();
+  // Re-entrance animation for all cards
+  list.querySelectorAll('.task-card').forEach((card, i) => {
+    gsap.fromTo(card,
+      { x: -12, opacity: 0.6 },
+      { x: 0, opacity: 1, duration: 0.4, ease: 'elastic.out(1, 0.5)', delay: i * 0.04 }
+    );
+  });
+}
+
+// ─── Subtask expand/collapse ──────────────────────────────────────────────────
+const openPanels = new Set();
+
+function toggleSubtasks(taskId, btn, container, task) {
+  if (openPanels.has(taskId)) {
+    // Close
+    gsap.to(container, {
+      height: 0, duration: 0.35, ease: 'power3.inOut',
+      onComplete: () => openPanels.delete(taskId)
+    });
+    btn.classList.remove('open');
+  } else {
+    // Open
+    openPanels.add(taskId);
+    btn.classList.add('open');
+    container.style.height = 'auto';
+    const h = container.scrollHeight;
+    container.style.height = '0';
+    gsap.to(container, { height: h, duration: 0.45, ease: 'power3.out', onComplete: () => { container.style.height = 'auto'; } });
+
+    // Staggered bouncy entrance for subtask rows
+    const rows = container.querySelectorAll('.subtask-row');
+    gsap.fromTo(rows,
+      { y: -16, opacity: 0, scale: 0.88 },
+      { y: 0, opacity: 1, scale: 1, duration: 0.55, ease: 'elastic.out(1.1, 0.45)', stagger: 0.07 }
+    );
+    // Also animate add-subtask row
+    const addRow = container.querySelector('.add-subtask-row');
+    if (addRow) gsap.fromTo(addRow, { opacity: 0 }, { opacity: 1, duration: 0.3, delay: rows.length * 0.07 + 0.1 });
+  }
+}
+
+// ─── Complete animation ───────────────────────────────────────────────────────
+function animateComplete(card, check, cb) {
+  const tl = gsap.timeline({ onComplete: cb });
+
+  // Check pop
+  tl.to(check, { scale: 1.4, duration: 0.12, ease: 'power2.out' })
+    .to(check, { scale: 1, duration: 0.5, ease: 'elastic.out(1.6, 0.4)' });
+
+  // Card flip + scale pop
+  tl.to(card, { rotationY: 8, scale: 1.04, duration: 0.15, ease: 'power2.out' }, '<')
+    .to(card, { rotationY: 0, scale: 1, duration: 0.55, ease: 'elastic.out(1.2, 0.4)' });
+
+  // Light flash
+  const flash = document.getElementById('flash');
+  tl.to(flash, { opacity: 0.18, duration: 0.08 }, '<0.05')
+    .to(flash, { opacity: 0, duration: 0.3 });
+}
+
+// ─── Refresh a single card in place ──────────────────────────────────────────
+function refreshCard(task) {
+  const old = list.querySelector(`.task-card[data-id="${task.id}"]`);
+  if (!old) return;
+  const wasOpen = openPanels.has(task.id);
+  if (wasOpen) openPanels.delete(task.id);
+  const newCard = buildTaskCard(task, tasks.indexOf(task));
+  old.replaceWith(newCard);
+  if (wasOpen) {
+    // Re-open panel instantly
+    const container = newCard.querySelector(`.subtask-container[data-id="${task.id}"]`);
+    const btn = newCard.querySelector(`.btn-expand[data-id="${task.id}"]`);
+    container.style.height = 'auto';
+    btn.classList.add('open');
+    openPanels.add(task.id);
+  }
+}
+
+// ─── Add bar ──────────────────────────────────────────────────────────────────
+const addInput = document.getElementById('new-task-input');
+const addBtn = document.getElementById('btn-add-task');
+
+addBtn.addEventListener('click', () => {
+  addTask(addInput.value);
+  addInput.value = '';
+  addInput.focus();
+});
+
+addInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    addTask(addInput.value);
+    addInput.value = '';
+  }
+});
+
+// Squash/pop on add button
+addBtn.addEventListener('mousedown', () => gsap.to(addBtn, { scale: 0.82, duration: 0.1, ease: 'power2.out' }));
+addBtn.addEventListener('mouseup', () => gsap.to(addBtn, { scale: 1, duration: 0.6, ease: 'elastic.out(1.5, 0.4)' }));
+addBtn.addEventListener('mouseleave', () => gsap.to(addBtn, { scale: 1, duration: 0.3 }));
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+loadTasks().then(() => {
+  // Staggered entrance of existing tasks
+  const cards = list.querySelectorAll('.task-card');
+  gsap.fromTo(cards,
+    { y: 30, opacity: 0, scale: 0.92 },
+    { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.5)', stagger: 0.08 }
+  );
+});
+</script>
+</body>
+</html>
