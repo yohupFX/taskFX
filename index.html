@@ -364,7 +364,7 @@ let dragSrc = null;
 // ─── API ─────────────────────────────────────────────────────────────────────
 async function loadTasks() {
   try {
-    const r = await fetch('/tasks');
+    const r = await fetch('api.php');
     tasks = await r.json();
   } catch { tasks = []; }
   renderAll();
@@ -372,7 +372,7 @@ async function loadTasks() {
 
 async function saveTasks() {
   try {
-    await fetch('/tasks', {
+    await fetch('api.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(tasks)
